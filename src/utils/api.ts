@@ -99,6 +99,7 @@ export interface Order {
   status: string;
   approved_by: string | null;
   approved_at: string | null;
+  sent_at: string | null;
   created_at: string;
   inquiry_title?: string;
 }
@@ -244,6 +245,12 @@ export async function approveOrder(id: string, action: "approve" | "reject", com
   return request<Order>(`/orders/${id}/approve`, {
     method: "PUT",
     body: JSON.stringify({ action, comment }),
+  });
+}
+
+export async function sendOrder(id: string): Promise<Order> {
+  return request<Order>(`/orders/${id}/send`, {
+    method: "PUT",
   });
 }
 

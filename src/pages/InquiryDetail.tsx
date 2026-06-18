@@ -10,9 +10,13 @@ import {
   ChevronUp,
   Loader2,
   AlertCircle,
+  Copy,
+  Check,
+  ExternalLink,
+  Mail,
 } from "lucide-react";
 import * as api from "@/utils/api";
-import type { InquiryDetail as InquiryDetailType, QuoteWithItems, QuoteItemData } from "@/utils/api";
+import type { InquiryDetail as InquiryDetailType, QuoteWithItems, QuoteItemData, InquirySupplier } from "@/utils/api";
 
 const statusMap: Record<string, { label: string; className: string }> = {
   draft: { label: "草稿", className: "badge-draft" },
@@ -33,6 +37,17 @@ export default function InquiryDetail() {
   const [expandedQuote, setExpandedQuote] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [generating, setGenerating] = useState(false);
+  const [copiedToken, setCopiedToken] = useState<string | null>(null);
+
+  function getQuoteUrl(token: string) {
+    return `${window.location.origin}/quote/${token}`;
+  }
+
+  function copyQuoteLink(token: string) {
+    navigator.clipboard.writeText(getQuoteUrl(token));
+    setCopiedToken(token);
+    setTimeout(() => setCopiedToken(null), 2000);
+  }
 
   useEffect(() => {
     if (!id) return;
@@ -183,27 +198,44 @@ export default function InquiryDetail() {
 
       {activeTab === "quotes" && (
         <div className="space-y-3">
-          {quotes.length === 0 ? (
+          {suppliers.length === 0 ? (
             <div className="card-flat flex h-32 items-center justify-center text-text-muted text-sm">
-              暂无供应商报价
+              暂无供应商，请先编辑添加
             </div>
           ) : (
-            quotes.map((quote) => {
-              const isExpanded = expandedQuote === quote.id;
+            suppliers.map((supplier: InquirySupplier) => {
+              const isExpanded = expandedQuote === supplier.id;
+              const quote = quotes.find((q) => q.supplier_id === supplier.supplier_id);
+              const hasQuoted = supplier.has_quoted > 0 || !!quote;
               return (
-                <div key={quote.id} className="card-flat overflow-hidden p-0">
+                <div key={supplier.id} className="card-flat overflow-hidden p-0">
                   <button
-                    onClick={() => setExpandedQuote(isExpanded ? null : quote.id)}
+                    onClick={() => setExpandedQuote(isExpanded ? null : supplier.id)}
                     className="flex w-full items-center justify-between p-4 text-left transition-colors hover:bg-surface-hover"
                   >
                     <div className="flex items-center gap-4">
-                      <span className="font-medium text-text-primary">{quote.supplier_name}</span>
-                      <span className="badge-completed">已报价</span>
+                      <span className="font-medium text-text-primary">{supplier.supplier_name}</span>
+                      {hasQuoted ? (
+                        <span className="badge-completed">已报价</span>
+                      ) : (
+                        <span className="badge-draft">待报价</span>
+                      )}
                     </div>
-                    <div className="flex items-center gap-4">
-                      {quote.submitted_at && (
+                    <div className="flex items-center gap-3">
+                      {supplier.email_sent ? (
+                        <span className="text-xs text-emerald-600 flex items-center gap-1">
+                          <Check className="h-3 w-3" />
+                          已发送邀请
+                        </span>
+                      ) : (
+                        <span className="text-xs text-text-muted flex items-center gap-1">
+                          <Mail className="h-3 w-3" />
+                          未发送
+                        </span>
+                      )}
+                      {supplier.sent_at && (
                         <span className="text-xs text-text-muted">
-                          提交于 {formatDate(quote.submitted_at)}
+                          {formatDate(supplier.sent_at)}
                         </span>
                       )}
                       {isExpanded ? (
@@ -213,33 +245,84 @@ export default function InquiryDetail() {
                       )}
                     </div>
                   </button>
-                  {isExpanded && quote.items.length > 0 && (
+                  {isExpanded && (
                     <div className="border-t border-border px-4 pb-4">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>物料</th>
-                            <th>单价</th>
-                            <th>交期(天)</th>
-                            <th>最小起订量</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {quote.items.map((qi: QuoteItemData) => {
-                            const matchItem = items.find((i) => i.id === qi.inquiry_item_id);
-                            return (
-                              <tr key={qi.id}>
-                                <td className="text-text-primary">{matchItem?.name || "-"}</td>
-                                <td className="font-mono text-text-primary">¥{qi.unit_price.toLocaleString()}</td>
-                                <td className="text-text-secondary">{qi.lead_time ?? "-"}</td>
-                                <td className="text-text-secondary">{qi.moq ?? "-"}</td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                      {quote.remarks && (
-                        <p className="mt-2 text-sm text-text-secondary">备注：{quote.remarks}</p>
+                      <div className="mt-3 space-y-2">
+                        <div className="flex items-center gap-2 text-sm">
+                          <span className="text-text-muted w-20">联系人：</span>
+                          <span className="text-text-primary">{supplier.contact || "-"}</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-sm">
+                          <span className="text-text-muted w-20">邮箱：</span>
+                          <span className="text-text-primary font-mono">{supplier.email}</span>
+                        </div>
+                        {supplier.quote_token && (
+                          <div className="flex items-center gap-2 text-sm">
+                            <span className="text-text-muted w-20">报价链接：</span>
+                            <div className="flex flex-1 items-center gap-2">
+                              <span className="flex-1 truncate rounded-md bg-surface-hover px-3 py-1.5 font-mono text-xs text-text-secondary">
+                                {getQuoteUrl(supplier.quote_token)}
+                              </span>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  copyQuoteLink(supplier.quote_token);
+                                }}
+                                className="btn-secondary btn-sm flex items-center gap-1"
+                              >
+                                {copiedToken === supplier.quote_token ? (
+                                  <Check className="h-3.5 w-3.5" />
+                                ) : (
+                                  <Copy className="h-3.5 w-3.5" />
+                                )}
+                                复制
+                              </button>
+                              <a
+                                href={getQuoteUrl(supplier.quote_token)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="btn-ghost btn-sm flex items-center gap-1"
+                              >
+                                <ExternalLink className="h-3.5 w-3.5" />
+                                打开
+                              </a>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {quote && quote.items.length > 0 && (
+                        <div className="mt-4">
+                          <h4 className="mb-2 text-sm font-medium text-text-primary">报价明细</h4>
+                          <div className="overflow-x-auto rounded-lg border border-border">
+                            <table>
+                              <thead>
+                                <tr>
+                                  <th>物料</th>
+                                  <th>单价</th>
+                                  <th>交期(天)</th>
+                                  <th>最小起订量</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {quote.items.map((qi: QuoteItemData) => {
+                                  const matchItem = items.find((i) => i.id === qi.inquiry_item_id);
+                                  return (
+                                    <tr key={qi.id}>
+                                      <td className="text-text-primary">{matchItem?.name || "-"}</td>
+                                      <td className="font-mono text-text-primary">¥{qi.unit_price.toLocaleString()}</td>
+                                      <td className="text-text-secondary">{qi.lead_time ?? "-"}</td>
+                                      <td className="text-text-secondary">{qi.moq ?? "-"}</td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          </div>
+                          {quote.remarks && (
+                            <p className="mt-2 text-sm text-text-secondary">备注：{quote.remarks}</p>
+                          )}
+                        </div>
                       )}
                     </div>
                   )}

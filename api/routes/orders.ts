@@ -115,6 +115,11 @@ router.put('/:id/approve', (req: Request, res: Response) => {
     return
   }
 
+  if (order.status !== 'draft') {
+    res.status(400).json({ success: false, error: 'Only draft orders can be approved' })
+    return
+  }
+
   const now = new Date().toISOString().replace('T', ' ').slice(0, 19)
   if (action === 'approve') {
     runSql(
@@ -127,6 +132,27 @@ router.put('/:id/approve', (req: Request, res: Response) => {
       ['draft', id]
     )
   }
+
+  const updated = queryOne('SELECT * FROM orders WHERE id = ?', [id])
+  res.json({ success: true, data: updated })
+})
+
+router.put('/:id/send', (req: Request, res: Response) => {
+  const { id } = req.params
+
+  const order = queryOne('SELECT * FROM orders WHERE id = ?', [id]) as any
+  if (!order) {
+    res.status(404).json({ success: false, error: 'Order not found' })
+    return
+  }
+
+  if (order.status !== 'approved') {
+    res.status(400).json({ success: false, error: 'Only approved orders can be sent' })
+    return
+  }
+
+  const now = new Date().toISOString().replace('T', ' ').slice(0, 19)
+  runSql('UPDATE orders SET status = ?, sent_at = ? WHERE id = ?', ['sent', now, id])
 
   const updated = queryOne('SELECT * FROM orders WHERE id = ?', [id])
   res.json({ success: true, data: updated })

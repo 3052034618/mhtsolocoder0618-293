@@ -193,7 +193,8 @@ router.post('/:id/send', (req: Request, res: Response) => {
       'UPDATE inquiry_suppliers SET email_sent = 1, sent_at = ? WHERE inquiry_id = ? AND supplier_id = ?',
       [now, id, s.supplier_id]
     )
-    const quoteUrl = `http://localhost:3000/quote/${s.quote_token}`
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5176'
+    const quoteUrl = `${frontendUrl}/quote/${s.quote_token}`
     console.log(`[Email Simulation] Sending quote invitation to ${s.supplier_name} (${s.email}) - URL: ${quoteUrl}`)
     sentCount++
   }

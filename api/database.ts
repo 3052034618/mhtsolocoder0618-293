@@ -128,7 +128,8 @@ function initTables() {
     );
     CREATE TABLE IF NOT EXISTS orders (
       id TEXT PRIMARY KEY, inquiry_id TEXT NOT NULL REFERENCES inquiries(id),
-      status TEXT DEFAULT 'draft', approved_by TEXT, approved_at TEXT, created_at TEXT DEFAULT (datetime('now'))
+      status TEXT DEFAULT 'draft', approved_by TEXT, approved_at TEXT, sent_at TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
     );
     CREATE TABLE IF NOT EXISTS order_items (
       id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id),
@@ -153,6 +154,13 @@ function initTables() {
   for (const idx of indexes) {
     db.run(idx)
   }
+
+  try {
+    db.run('ALTER TABLE orders ADD COLUMN sent_at TEXT')
+  } catch (e) {
+    // column already exists, ignore
+  }
+
   saveDb()
 }
 

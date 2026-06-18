@@ -9,6 +9,7 @@ import {
   Mail,
   Phone,
   Tag,
+  Loader2,
 } from "lucide-react";
 import {
   LineChart,
@@ -384,7 +385,7 @@ export default function AnalyticsPage() {
         )}
       </div>
 
-      {(selectedSupplierId || detail) && (
+      {detail && (
         <DetailPanel
           detail={detail}
           onClose={handleCloseDetail}
@@ -392,11 +393,11 @@ export default function AnalyticsPage() {
         />
       )}
 
-      {detailLoading && (
+      {detailLoading && !detail && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm">
           <div className="rounded-xl bg-white px-8 py-6 shadow-xl">
             <div className="flex items-center gap-3 text-text-secondary">
-              <TrendingUp className="h-5 w-5 animate-pulse text-accent" />
+              <Loader2 className="h-5 w-5 animate-spin text-accent" />
               加载供应商详情...
             </div>
           </div>
